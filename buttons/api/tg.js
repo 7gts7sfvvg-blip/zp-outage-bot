@@ -2,6 +2,9 @@
 const { QUEUES, schedules, dayKey, postTime } = require("../lib/schedule");
 const { loadSubs, saveSubs } = require("../lib/subs");
 const { spans, totalMin, dur, status } = require("../lib/format");
+const { statsText } = require("../lib/stats");
+
+const isOwner = (chat) => Boolean(process.env.TG_CHAT_ID) && String(chat) === String(process.env.TG_CHAT_ID);
 
 const MAX_QUEUES = 4;
 
@@ -83,7 +86,7 @@ module.exports = async (req, res) => {
       const toggle = /^[tq]:(\d\.\d)$/.exec(cq.data || "");
       if (chat && toggle && QUEUES.includes(toggle[1])) {
         const subs = await loadSubs();
-        const cur = subs[chat] || { qs: [] };
+        const cur = subs[chat] || { qs: [], joined: Date.now() };
         const q = toggle[1];
         if (cur.qs.includes(q)) cur.qs = cur.qs.filter((x) => x !== q);
         else if (cur.qs.length < MAX_QUEUES) cur.qs.push(q);
@@ -117,7 +120,9 @@ module.exports = async (req, res) => {
     const chat = msg.chat.id;
     const text = msg.text.toLowerCase();
 
-    if (/^\/(start|queue|change)/.test(text) || text.includes("сменить")) {
+    if (/^\/stats/.test(text) && isOwner(chat)) {
+      await send(chat, statsText(await loadSubs()), KEYBOARD);
+    } else if (/^\/(start|queue|change)/.test(text) || text.includes("сменить")) {
       const sub = (await loadSubs())[chat];
       await askQueue(chat, sub ? sub.qs : []);
     } else if (/^\/help/.test(text) || text.includes("помощ")) {
